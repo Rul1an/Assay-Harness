@@ -16,7 +16,9 @@ updates:
           - "patch"
 
   - package-ecosystem: "github-actions"
-    directory: ".github/workflows/"
+    directories:
+      - ".github/workflows/"
+      - ".github/actions/setup-node-harness/"
     schedule:
       interval: "weekly"
     # github-actions ecosystem only supports `default-days` for cooldown;
