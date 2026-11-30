@@ -1,6 +1,6 @@
 name: Setup Node Harness
 description: |
-  setup-node@v6 with the npm cache + `npm ci` in the harness/ directory.
+  SHA-pinned actions/setup-node with the npm cache + `npm ci` in the harness/ directory.
 
   Composite local actions are only available after `actions/checkout` has run
   in the calling job, so this action deliberately does NOT include checkout —
@@ -15,7 +15,7 @@ inputs:
 runs:
   using: composite
   steps:
-    - uses: actions/setup-node@v6
+    - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
       with:
         node-version: ${{ inputs.node-version }}
         node-version-file: .node-version

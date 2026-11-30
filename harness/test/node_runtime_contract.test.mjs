@@ -29,6 +29,11 @@ test('shared setup preserves optional override and falls back to the canonical f
   assert.equal(action.inputs['node-version'].default ?? '', '');
   const steps = setupSteps(action.runs.steps);
   assert.equal(steps.length, 1);
+  assert.match(
+    steps[0].uses,
+    /^actions\/setup-node@[0-9a-f]{40}$/,
+    `shared composite action must pin actions/setup-node to a 40-char commit SHA, got: ${steps[0].uses}`,
+  );
   assert.equal(steps[0].with['node-version'], '${{ inputs.node-version }}');
   assert.equal(steps[0].with['node-version-file'], '.node-version');
 });
