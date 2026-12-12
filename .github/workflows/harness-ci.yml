@@ -964,6 +964,11 @@ jobs:
           fixture="fixtures/suite-compatibility/supply-chain-dsse-current/input.dsse.example.json"
           test -f "$fixture" || { echo "FIXTURE MISSING: $fixture (cwd=$PWD)"; exit 1; }
 
+          # Preserve the v0 descriptor digest and record both referenced inputs separately.
+          fixture_dir="$(dirname "$fixture")"
+          envelope="$(jq -er '.provenance.envelope_path' "$fixture")"
+          trusted_key="$(jq -er '.provenance.trusted_key_path' "$fixture")"
+          sha256sum "$fixture" "$fixture_dir/$envelope" "$fixture_dir/$trusted_key" > /tmp/dsse-inputs.sha256
           fixture_digest="sha256:$(sha256sum "$fixture" | cut -d' ' -f1)"
           binary_digest="sha256:$(sha256sum "$ASSAY_BIN" | cut -d' ' -f1)"
           release_asset_digest="sha256:$(sha256sum "$ASSAY_ASSET_PATH" | cut -d' ' -f1)"
@@ -1019,7 +1024,7 @@ jobs:
             echo "- \`assay_version\`: \`${ASSAY_VERSION}\`"
             echo "- \`artifact_digest\` (emitted carrier): \`${artifact_digest}\`"
             echo "- \`assay_binary_digest\`: \`${binary_digest}\`"
-            echo "- \`fixture_digest\`: \`${fixture_digest}\`"
+            echo "- \`fixture_digest\` (descriptor only): \`${fixture_digest}\`"
             echo "- \`release_asset_digest\` (tarball): \`${release_asset_digest}\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -1062,6 +1067,7 @@ jobs:
         with:
           name: supply-chain-dsse-carrier
           path: |
+            /tmp/dsse-inputs.sha256
             /tmp/supply-chain-conformance.dsse.json
             /tmp/sc.dsse.report.json
             /tmp/recipe.provenance.dsse.json

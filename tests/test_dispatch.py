@@ -35,3 +35,8 @@ class Dispatch(unittest.TestCase):
         )
         statement = json.loads(base64.b64decode(envelope["payload"]))
         self.assertIn("buildDefinition", statement["predicate"])
+
+        # The descriptor alone is identical for the historical and current recipes.
+        for name in ("envelope_path", "trusted_key_path"):
+            self.assertIn(".provenance." + name, workflow)
+        self.assertIn("/tmp/dsse-inputs.sha256", workflow.split("name: supply-chain-dsse-carrier")[1])
