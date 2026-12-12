@@ -853,3 +853,13 @@ evidence tooling.
 ## License
 
 MIT
+
+### Dispatching compatibility recipes
+
+Leave the Assay tag blank to use each recipe's reference release. An explicit tag
+overrides all four recipes and must meet each minimum. The DSSE recipe uses
+`supply-chain-dsse-current`, copied from Assay
+`14cfe05e4ea2ea729119c335dfc7bf7395337225` under
+`crates/assay-cli/tests/fixtures/supply_chain_conformance_dsse`. Its signed
+statement includes a build definition. The earlier fixture and recorded v6
+proof remain historical. A default version change does not add a hosted proof.

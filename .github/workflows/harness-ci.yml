@@ -8,9 +8,9 @@ on:
   workflow_dispatch:
     inputs:
       assay_version:
-        description: "Assay release tag to run receipt recipes against"
+        description: "Optional release override. Leave blank for each recipe’s reference version."
         required: false
-        default: "v3.27.0"
+        default: ""
       probe_only:
         description: "Run only the hosted x86_64 enforcement-health probe (skip the four recipe jobs)"
         type: boolean
@@ -433,7 +433,7 @@ jobs:
 
       - name: Produce action evidence index
         id: assay
-        uses: Rul1an/assay-action@44e8c2471e055e5c96796f01b8edd4c8d57fd2ad
+        uses: Rul1an/assay-action@e63582defad2759de33bf5541d5f5127ad96c647
         with:
           sandbox-command: "true"
           evidence_mode: required
@@ -748,10 +748,7 @@ jobs:
           ASSAY_VERSION_INPUT: ${{ inputs.assay_version }}
         run: |
           set -euo pipefail
-          # Default to v3.28.0 (the first release with the one-shot supply-chain emitter) and
-          # FAIL CLOSED on any older version: the shared dispatch input defaults to v3.27.0,
-          # which has no emitter, and the proof binds min_version v3.28.0 — so a run against an
-          # emitter-less release must not silently produce a bogus proof.
+          # Validate an explicit override against this recipe’s minimum.
           assay_version="${ASSAY_VERSION_INPUT:-v3.28.0}"
           case "$assay_version" in v*) ;; *) assay_version="v${assay_version}" ;; esac
           min_required="3.28.0"
@@ -909,7 +906,7 @@ jobs:
   assay-supply-chain-dsse-recipe:
     name: Assay Supply-Chain DSSE Clean/Pass Recipe (hermetic E2E)
     # Dispatch-only, additive sibling of assay-supply-chain-recipe. Produces the end-to-end
-    # CLEAN/PASS proof: released Assay v3.29.0's DSSE provenance path emits a policy_result=pass
+    # CLEAN/PASS proof: the released Assay DSSE provenance path emits a policy_result=pass
     # carrier from a committed pinned-key DSSE fixture, and Harness consumes it at exit 0
     # (passed=true). A controlled update folds this into a NEW recipe_row; it does NOT replace
     # the A5a-2 valid-not-clean carrier-row proof. INVERSE of A5a-2: a pass carrier MUST consume
@@ -930,9 +927,7 @@ jobs:
           ASSAY_VERSION_INPUT: ${{ inputs.assay_version }}
         run: |
           set -euo pipefail
-          # The DSSE provenance path shipped in v3.29.0; default there and FAIL CLOSED on any
-          # older version (the shared dispatch input defaults to v3.27.0, which has no DSSE path).
-          assay_version="${ASSAY_VERSION_INPUT:-v3.29.0}"
+          assay_version="${ASSAY_VERSION_INPUT:-v9.0.0}"
           case "$assay_version" in v*) ;; *) assay_version="v${assay_version}" ;; esac
           min_required="3.29.0"
           resolved="${assay_version#v}"
@@ -966,9 +961,14 @@ jobs:
           set -euo pipefail
           # Hermetic: the emitter reads ONLY the committed pinned-key DSSE fixture and runs
           # --offline (no live registry/Sigstore/Rekor lookup, no ambient/process scan).
-          fixture="fixtures/suite-compatibility/supply-chain-dsse/input.dsse.example.json"
+          fixture="fixtures/suite-compatibility/supply-chain-dsse-current/input.dsse.example.json"
           test -f "$fixture" || { echo "FIXTURE MISSING: $fixture (cwd=$PWD)"; exit 1; }
 
+          # Preserve the v0 descriptor digest and record both referenced inputs separately.
+          fixture_dir="$(dirname "$fixture")"
+          envelope="$(jq -er '.provenance.envelope_path' "$fixture")"
+          trusted_key="$(jq -er '.provenance.trusted_key_path' "$fixture")"
+          sha256sum "$fixture" "$fixture_dir/$envelope" "$fixture_dir/$trusted_key" > /tmp/dsse-inputs.sha256
           fixture_digest="sha256:$(sha256sum "$fixture" | cut -d' ' -f1)"
           binary_digest="sha256:$(sha256sum "$ASSAY_BIN" | cut -d' ' -f1)"
           release_asset_digest="sha256:$(sha256sum "$ASSAY_ASSET_PATH" | cut -d' ' -f1)"
@@ -1024,7 +1024,7 @@ jobs:
             echo "- \`assay_version\`: \`${ASSAY_VERSION}\`"
             echo "- \`artifact_digest\` (emitted carrier): \`${artifact_digest}\`"
             echo "- \`assay_binary_digest\`: \`${binary_digest}\`"
-            echo "- \`fixture_digest\`: \`${fixture_digest}\`"
+            echo "- \`fixture_digest\` (descriptor only): \`${fixture_digest}\`"
             echo "- \`release_asset_digest\` (tarball): \`${release_asset_digest}\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -1067,6 +1067,7 @@ jobs:
         with:
           name: supply-chain-dsse-carrier
           path: |
+            /tmp/dsse-inputs.sha256
             /tmp/supply-chain-conformance.dsse.json
             /tmp/sc.dsse.report.json
             /tmp/recipe.provenance.dsse.json
